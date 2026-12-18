@@ -18,6 +18,7 @@ import {
   assetDetailsPathForKey,
 } from '../assets/assetDetailsPathForKey';
 import {AssetKey} from '../assets/types';
+import {formatProgressSummary} from '../gantt/StepProgressUtils';
 import {DagsterEventType, ErrorSource} from '../graphql/types';
 import {
   LogRowStructuredContentTable,
@@ -91,9 +92,19 @@ export const LogsRowStructuredContent = ({node, metadata}: IStructuredContentPro
     case 'ExecutionStepRestartEvent':
     case 'ExecutionStepSuspendedEvent':
     case 'ExecutionStepResumedEvent':
-    case 'ExecutionStepProgressEvent':
     case 'ExternalRunResultFetchedEvent':
       return <DefaultContent message={node.message} eventType={eventType} />;
+
+    case 'ExecutionStepProgressEvent': {
+      const summary = formatProgressSummary({
+        completed: node.completed,
+        total: node.total ?? null,
+        unit: node.unit ?? null,
+        description: node.description ?? null,
+      });
+      const message = node.label ? `${node.label}: ${summary}` : summary;
+      return <DefaultContent message={message} eventType={eventType} />;
+    }
 
     case 'ExecutionStepSuccessEvent':
       return <DefaultContent message={node.message} eventType={eventType} eventIntent="success" />;

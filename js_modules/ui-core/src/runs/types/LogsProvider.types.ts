@@ -1309,6 +1309,11 @@ export type PipelineRunLogsSubscription = {
               timestamp: string;
               level: Types.LogLevel;
               stepKey: string | null;
+              label: string | null;
+              completed: number;
+              total: number | null;
+              unit: string | null;
+              description: string | null;
               eventType: Types.DagsterEventType | null;
             }
           | {
@@ -5386,6 +5391,11 @@ export type RunLogsSubscriptionSuccessFragment = {
         timestamp: string;
         level: Types.LogLevel;
         stepKey: string | null;
+        label: string | null;
+        completed: number;
+        total: number | null;
+        unit: string | null;
+        description: string | null;
         eventType: Types.DagsterEventType | null;
       }
     | {
@@ -9437,6 +9447,11 @@ export type RunLogsQuery = {
               timestamp: string;
               level: Types.LogLevel;
               stepKey: string | null;
+              label: string | null;
+              completed: number;
+              total: number | null;
+              unit: string | null;
+              description: string | null;
               eventType: Types.DagsterEventType | null;
             }
           | {
@@ -12330,6 +12345,6 @@ export type RunLogsQuery = {
     | {__typename: 'RunNotFoundError'};
 };
 
-export const PipelineRunLogsSubscriptionVersion = '9a20dd8a09d7b5d1ea4d42ac4c6866b92aaf2253c72b74ced585786b8a9f6049';
+export const PipelineRunLogsSubscriptionVersion = 'f7ba27ad3728952f3c5499c3aec47bb077b38ea7f2de6eacca63993eacfc8565';
 
-export const RunLogsQueryVersion = '95ab3fd35fc844406dca41462c675ea06e19241ab40e85b6dcdf3e0d02429d11';
+export const RunLogsQueryVersion = '2d0d8a5fc1b338b6169dcc9f3d2f632786432fe8697b25cd3489566588b883e9';

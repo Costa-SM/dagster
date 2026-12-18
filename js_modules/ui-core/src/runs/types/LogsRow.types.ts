@@ -1135,6 +1135,11 @@ export type LogsRowStructuredFragment_ExecutionStepProgressEvent = {
   timestamp: string;
   level: Types.LogLevel;
   stepKey: string | null;
+  label: string | null;
+  completed: number;
+  total: number | null;
+  unit: string | null;
+  description: string | null;
 };
 
 export type LogsRowStructuredFragment_ExecutionStepRestartEvent = {

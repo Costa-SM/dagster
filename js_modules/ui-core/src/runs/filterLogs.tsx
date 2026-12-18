@@ -2,10 +2,15 @@ import {LogFilter, LogsProviderLogs} from './LogsProvider';
 import {eventTypeToDisplayType} from './getRunFilterProviders';
 import {logNodeLevel} from './logNodeLevel';
 import {LogNode} from './types';
+import {DagsterEventType} from '../graphql/types';
 import {flattenOneLevel} from '../util/flattenOneLevel';
 import {weakMapMemoize} from '../util/weakMapMemoize';
 
 export function filterLogs(logs: LogsProviderLogs, filter: LogFilter, filterStepKeys: string[]) {
+  const explicitlyFilteringProgress = filter.logQuery.some(
+    (f) => f.token === 'type' && f.value === DagsterEventType.STEP_PROGRESS,
+  );
+
   let filteredNodes = flattenOneLevel(logs.allNodeChunks).filter((node) => {
     // These events are used to determine which assets a run will materialize and are not intended
     // to be displayed in the Dagster UI. Pagination is offset based, so we remove these logs client-side.
@@ -16,7 +21,9 @@ export function filterLogs(logs: LogsProviderLogs, filter: LogFilter, filterStep
       return false;
     }
     const l = logNodeLevel(node);
-    if (!filter.levels[l]) {
+    const allowExplicitProgress =
+      explicitlyFilteringProgress && node.__typename === 'ExecutionStepProgressEvent';
+    if (!filter.levels[l] && !allowExplicitProgress) {
       return false;
     }
     if (filter.sinceTime && Number(node.timestamp) < filter.sinceTime) {

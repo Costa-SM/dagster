@@ -41,6 +41,15 @@ export type RunStepStatsQuery = {
             endTime: number | null;
             key: string | null;
           }>;
+          progress: Array<{
+            __typename: 'StepProgress';
+            label: string | null;
+            completed: number;
+            total: number | null;
+            unit: string | null;
+            description: string | null;
+            timestamp: number;
+          }>;
         }>;
       }
     | {__typename: 'RunNotFoundError'};
@@ -66,6 +75,15 @@ export type RunStepStatsFragment = {
       startTime: number | null;
       endTime: number | null;
       key: string | null;
+    }>;
+    progress: Array<{
+      __typename: 'StepProgress';
+      label: string | null;
+      completed: number;
+      total: number | null;
+      unit: string | null;
+      description: string | null;
+      timestamp: number;
     }>;
   }>;
 };
@@ -147,6 +165,11 @@ export type RunMetadataProviderMessageFragment_ExecutionStepProgressEvent = {
   message: string;
   timestamp: string;
   stepKey: string | null;
+  label: string | null;
+  completed: number;
+  total: number | null;
+  unit: string | null;
+  description: string | null;
 };
 
 export type RunMetadataProviderMessageFragment_ExecutionStepRestartEvent = {
@@ -639,4 +662,4 @@ export type RunMetadataProviderMessageFragment =
   | RunMetadataProviderMessageFragment_StepWorkerStartedEvent
   | RunMetadataProviderMessageFragment_StepWorkerStartingEvent;
 
-export const RunStepStatsQueryVersion = '01514964ac1bdd6f1db16da7e5ca0253133f65323293baecc8ccdcc0805b5e9f';
+export const RunStepStatsQueryVersion = '041f5cca7ac44814de8fdbd8934de13c38b9355d136c5c650d79e8dfa9fe573b';
