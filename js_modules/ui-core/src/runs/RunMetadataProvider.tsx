@@ -52,6 +52,15 @@ export interface IStepAttempt {
   exitState?: IStepState;
 }
 
+export interface IStepProgress {
+  label: string | null;
+  completed: number;
+  total: number | null;
+  unit: string | null;
+  description: string | null;
+  timestamp: number;
+}
+
 export interface IStepMetadata {
   // current state
   state?: IStepState;
@@ -72,6 +81,9 @@ export interface IStepMetadata {
 
   // accumulated metadata
   markers: IMarker[];
+
+  // latest reported progress bars keyed by label ('' for default unlabeled bar)
+  progress?: Record<string, IStepProgress>;
 }
 
 export interface ILogRetrievalShellCommand {
@@ -199,6 +211,20 @@ export function extractMetadataFromRun(
         // the same key the run log gives the marker
         key: marker.key ?? `marker_${idx}`,
       })),
+
+      progress: Object.fromEntries(
+        (stepStat.progress ?? []).map((p) => [
+          p.label ?? '',
+          {
+            label: p.label ?? null,
+            completed: p.completed,
+            total: p.total ?? null,
+            unit: p.unit ?? null,
+            description: p.description ?? null,
+            timestamp: Math.floor(p.timestamp * 1000),
+          },
+        ]),
+      ),
     };
   });
 
@@ -357,6 +383,7 @@ export function extractMetadataFromLogs(
           start: undefined,
           end: undefined,
           markers: [],
+          progress: {},
         } as IStepMetadata);
 
       const markerEvent = refineMarkerEvent(log);
@@ -394,6 +421,23 @@ export function extractMetadataFromLogs(
         upsertState(step, timestamp + 1, IStepState.PREPARING);
       } else if (log.__typename === 'ExecutionStepRestartEvent') {
         upsertState(step, timestamp, IStepState.RUNNING);
+        step.progress = {};
+      } else if (log.__typename === 'ExecutionStepProgressEvent') {
+        const progressKey = log.label ?? '';
+        if (!step.progress) {
+          step.progress = {};
+        }
+        const existing = step.progress[progressKey];
+        if (!existing || timestamp >= existing.timestamp) {
+          step.progress[progressKey] = {
+            label: log.label ?? null,
+            completed: log.completed,
+            total: log.total ?? null,
+            unit: log.unit ?? null,
+            description: log.description ?? null,
+            timestamp,
+          };
+        }
       } else if (log.__typename === 'ExecutionStepSuspendedEvent') {
         upsertState(step, timestamp, IStepState.SUSPENDED);
         step.end = Math.max(timestamp, step.end || 0);
@@ -515,6 +559,14 @@ const RUN_STEP_STATS_QUERY = gql`
         endTime
         key
       }
+      progress {
+        label
+        completed
+        total
+        unit
+        description
+        timestamp
+      }
     }
   }
 `;
@@ -529,6 +581,13 @@ export const RUN_METADATA_PROVIDER_MESSAGE_FRAGMENT = gql`
     ... on MarkerEvent {
       markerStart
       markerEnd
+    }
+    ... on ExecutionStepProgressEvent {
+      label
+      completed
+      total
+      unit
+      description
     }
     ... on ObjectStoreOperationEvent {
       operationResult {

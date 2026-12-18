@@ -1,4 +1,6 @@
 import {
+  buildExecutionStepProgressEvent,
+  buildExecutionStepRestartEvent,
   buildExecutionStepResumedEvent,
   buildExecutionStepStartEvent,
   buildExecutionStepSuccessEvent,
@@ -9,6 +11,7 @@ import {
   buildRunResumedEvent,
   buildRunStepStats,
   buildRunSuspendedEvent,
+  buildStepProgress,
 } from '../../graphql/builders';
 import {RunStatus, StepEventStatus} from '../../graphql/types';
 import {
@@ -244,5 +247,163 @@ describe('extractMetadataFromRun for a step that suspends', () => {
       SUSPENDED_MARKER_KEY,
       'marker_1',
     ]);
+  });
+});
+
+describe('step progress metadata extraction', () => {
+  it('accumulates and upserts single and multi-label progress from logs and clears on restart', () => {
+    const logs: RunMetadataProviderMessageFragment[] = [
+      stepStart(1000),
+      buildExecutionStepProgressEvent({
+        timestamp: '2000',
+        stepKey: STEP,
+        label: 'train',
+        completed: 30,
+        total: 120,
+        unit: 'blocks',
+        description: '1.5/s',
+      }),
+      buildExecutionStepProgressEvent({
+        timestamp: '2500',
+        stepKey: STEP,
+        label: 'validation',
+        completed: 10,
+        total: 50,
+        unit: 'blocks',
+        description: null,
+      }),
+      // Out-of-order older update should NOT overwrite newer train state
+      buildExecutionStepProgressEvent({
+        timestamp: '3000',
+        stepKey: STEP,
+        label: 'train',
+        completed: 90,
+        total: 120,
+        unit: 'blocks',
+        description: '2.0/s',
+      }),
+      buildExecutionStepProgressEvent({
+        timestamp: '2200',
+        stepKey: STEP,
+        label: 'train',
+        completed: 40,
+        total: 120,
+        unit: 'blocks',
+        description: 'stale',
+      }),
+    ];
+
+    const metadata = extractMetadataFromLogs(logs);
+    expect(Object.keys(metadata.steps[STEP]?.progress ?? {})).toEqual(['train', 'validation']);
+    expect(metadata.steps[STEP]?.progress?.train).toEqual({
+      label: 'train',
+      completed: 90,
+      total: 120,
+      unit: 'blocks',
+      description: '2.0/s',
+      timestamp: 3000,
+    });
+    expect(metadata.steps[STEP]?.progress?.validation).toEqual({
+      label: 'validation',
+      completed: 10,
+      total: 50,
+      unit: 'blocks',
+      description: null,
+      timestamp: 2500,
+    });
+
+    // Retry restart clears prior attempt's progress
+    const restarted = extractMetadataFromLogs([
+      ...logs,
+      buildExecutionStepRestartEvent({timestamp: '4000', stepKey: STEP}),
+      buildExecutionStepProgressEvent({
+        timestamp: '5000',
+        stepKey: STEP,
+        label: null,
+        completed: 5,
+        total: null,
+        unit: 'rows',
+        description: null,
+      }),
+    ]);
+    expect(Object.keys(restarted.steps[STEP]?.progress ?? {})).toEqual(['']);
+    expect(restarted.steps[STEP]?.progress?.['']).toEqual({
+      label: null,
+      completed: 5,
+      total: null,
+      unit: 'rows',
+      description: null,
+      timestamp: 5000,
+    });
+  });
+
+  it('extracts latest step progress from RunStepStats on initial load', () => {
+    const metadata = extractMetadataFromRun(
+      buildRun({status: RunStatus.STARTED, startTime: 10, endTime: null}),
+      [
+        buildRunStepStats({
+          stepKey: STEP,
+          status: StepEventStatus.IN_PROGRESS,
+          startTime: 10,
+          endTime: null,
+          attempts: [],
+          markers: [],
+          progress: [
+            buildStepProgress({
+              label: 'train',
+              completed: 75,
+              total: 100,
+              unit: 'epochs',
+              description: 'loss 0.12',
+              timestamp: 15,
+            }),
+            buildStepProgress({
+              label: 'validation',
+              completed: 20,
+              total: 100,
+              unit: 'epochs',
+              description: null,
+              timestamp: 16,
+            }),
+          ],
+        }),
+      ],
+    );
+
+    expect(Object.keys(metadata.steps[STEP]?.progress ?? {})).toEqual(['train', 'validation']);
+    expect(metadata.steps[STEP]?.progress?.train).toEqual({
+      label: 'train',
+      completed: 75,
+      total: 100,
+      unit: 'epochs',
+      description: 'loss 0.12',
+      timestamp: 15000,
+    });
+  });
+
+  it('handles 120+ updates across 3 labeled datasets cleanly', () => {
+    const labels = ['dataset_a', 'dataset_b', 'dataset_c'];
+    const logs: RunMetadataProviderMessageFragment[] = [stepStart(1000)];
+    for (let i = 1; i <= 40; i++) {
+      for (const [idx, label] of labels.entries()) {
+        logs.push(
+          buildExecutionStepProgressEvent({
+            timestamp: `${1000 + i * 100 + idx}`,
+            stepKey: STEP,
+            label,
+            completed: i * 2,
+            total: 100,
+            unit: 'blocks',
+            description: null,
+          }),
+        );
+      }
+    }
+
+    const metadata = extractMetadataFromLogs(logs);
+    expect(Object.keys(metadata.steps[STEP]?.progress ?? {})).toEqual(labels);
+    for (const label of labels) {
+      expect(metadata.steps[STEP]?.progress?.[label]?.completed).toBe(80);
+    }
   });
 });

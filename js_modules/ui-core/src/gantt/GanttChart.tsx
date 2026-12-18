@@ -43,6 +43,7 @@ import {GanttChartModeControl} from './GanttChartModeControl';
 import {GanttChartSelectionInput} from './GanttChartSelectionInput';
 import {GanttChartTimescale} from './GanttChartTimescale';
 import {GanttStatusPanel} from './GanttStatusPanel';
+import {formatProgressTooltip, getProgressPercent, getStepProgressItems} from './StepProgressUtils';
 import {OptionsContainer, OptionsSpacer} from './VizComponents';
 import {ZoomSlider} from './ZoomSlider';
 import styles from './css/GanttChart.module.css';
@@ -508,10 +509,25 @@ const GanttChartViewportContents = React.memo((props: GanttChartViewportContents
         return;
       }
 
+      const progressItems =
+        box.state === IStepState.RUNNING
+          ? getStepProgressItems(metadata?.steps[box.node.name])
+          : [];
+      const singleProgress = progressItems.length === 1 ? progressItems[0] : undefined;
+      const singleBarPct = singleProgress ? getProgressPercent(singleProgress) : null;
+      const progressSuffix =
+        singleBarPct !== null && singleProgress && !singleProgress.label
+          ? ` (${singleBarPct}%)`
+          : '';
+      const tooltip =
+        progressItems.length > 0
+          ? formatProgressTooltip(box.node.name, progressItems)
+          : box.node.name;
+
       items.push(
         <div
           key={box.key}
-          data-tooltip={box.node.name}
+          data-tooltip={tooltip}
           onClick={(evt: React.MouseEvent<any>) => props.onClickStep(box.node.name, evt)}
           onDoubleClick={() => props.onDoubleClickStep(box.node.name)}
           onMouseEnter={() => props.setHoveredNodeName(box.node.name)}
@@ -529,8 +545,11 @@ const GanttChartViewportContents = React.memo((props: GanttChartViewportContents
             ...boxStyleFor(box.state, {metadata, options}),
           }}
         >
+          {!useDot && singleBarPct !== null ? (
+            <div className={styles.boxProgressFill} style={{width: `${singleBarPct}%`}} />
+          ) : null}
           {box.state === IStepState.RUNNING ? <Spinner purpose="body-text" /> : undefined}
-          {truncatedBoxLabel(box)}
+          {truncatedBoxLabel(box, progressSuffix)}
         </div>,
       );
     });
@@ -724,7 +743,7 @@ const GanttLine = React.memo(
   isEqual,
 );
 
-function truncatedBoxLabel(box: GanttChartBox) {
+function truncatedBoxLabel(box: GanttChartBox, suffix = '') {
   if (box.width <= BOX_SHOW_LABEL_WIDTH_CUTOFF) {
     return undefined;
   }
@@ -732,6 +751,10 @@ function truncatedBoxLabel(box: GanttChartBox) {
   // Note: The constants here must be in sync with the CSS immediately below
   const totalPadding = 7 + (box.state === IStepState.RUNNING ? 16 : 0);
   const maxLength = (box.width - totalPadding) / 6.2;
+
+  if (suffix && maxLength > suffix.length + 4) {
+    return `${withMiddleTruncation(box.node.name, {maxLength: maxLength - suffix.length})}${suffix}`;
+  }
 
   return withMiddleTruncation(box.node.name, {maxLength});
 }

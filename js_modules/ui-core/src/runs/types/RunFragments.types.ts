@@ -1200,6 +1200,11 @@ export type RunDagsterRunEventFragment_ExecutionStepProgressEvent = {
   timestamp: string;
   level: Types.LogLevel;
   stepKey: string | null;
+  label: string | null;
+  completed: number;
+  total: number | null;
+  unit: string | null;
+  description: string | null;
   eventType: Types.DagsterEventType | null;
 };
 

@@ -6,13 +6,90 @@
 
 .stepItemContainer {
   display: flex;
-  line-height: 32px;
-  height: 32px;
+  flex-direction: column;
   padding: 0 14px 0 6px;
-  gap: 6px;
-  align-items: center;
   border-bottom: 1px solid var(--color-keyline-default);
   font-size: 12px;
+}
+
+.stepItemHeader {
+  display: flex;
+  line-height: 32px;
+  height: 32px;
+  gap: 6px;
+  align-items: center;
+}
+
+.progressContainer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 0 0 8px 18px;
+}
+
+.progressRow {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.progressLabelRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11px;
+  line-height: 14px;
+}
+
+.progressLabel {
+  color: var(--color-text-default);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progressMeta {
+  color: var(--color-text-light);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progressSummary {
+  font-size: 11px;
+  line-height: 14px;
+  color: var(--color-text-light);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progressDetail {
+  font-size: 10px;
+  line-height: 13px;
+  color: var(--color-text-lighter);
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.progressTrack {
+  width: 100%;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--color-background-gray);
+  overflow: hidden;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: 2px;
+  background: var(--color-accent-blue);
+  transition: width 150ms ease-out;
 }
 
 .stepItemContainer:hover {

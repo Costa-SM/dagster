@@ -183,6 +183,13 @@ export const LOGS_ROW_STRUCTURED_FRAGMENT = gql`
         }
       }
     }
+    ... on ExecutionStepProgressEvent {
+      label
+      completed
+      total
+      unit
+      description
+    }
     ... on StepExpectationResultEvent {
       expectationResult {
         success

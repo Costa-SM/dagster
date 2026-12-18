@@ -6,11 +6,17 @@ import {GanttChartMode} from './Constants';
 import {isPlannedDynamicStep} from './DynamicStepSupport';
 import {boxStyleFor} from './GanttChartLayout';
 import {RunGroupPanel} from './RunGroupPanel';
+import {
+  formatProgressCounts,
+  formatProgressSummary,
+  getProgressPercent,
+  getStepProgressItems,
+} from './StepProgressUtils';
 import styles from './css/GanttStatusPanel.module.css';
 import {GraphQueryItem} from '../app/GraphQueryImpl';
 import {formatElapsedTimeWithoutMsec} from '../app/Util';
 import {SidebarSection} from '../pipelines/SidebarComponents';
-import {IRunMetadataDict, IStepState} from '../runs/RunMetadataProvider';
+import {IRunMetadataDict, IStepProgress, IStepState} from '../runs/RunMetadataProvider';
 import {StepSelection} from '../runs/StepSelection';
 
 interface GanttStatusPanelProps {
@@ -169,6 +175,9 @@ const StepItem = ({
 }) => {
   const step = metadata.steps[name];
   const end = (step && step.end) ?? nowMs;
+  const isExecuting = step?.state === IStepState.RUNNING || step?.state === IStepState.UNKNOWN;
+  const progressItems = isExecuting ? getStepProgressItems(step) : [];
+
   return (
     <div
       key={name}
@@ -178,34 +187,101 @@ const StepItem = ({
       onMouseEnter={() => onHover?.(name)}
       onMouseLeave={() => onHover?.(null)}
     >
-      {step?.state === IStepState.RUNNING ? (
-        <Spinner purpose="body-text" />
-      ) : step?.state === IStepState.UNKNOWN ? (
-        <Tooltip
-          // Modifiers are to prevent flickering: https://github.com/palantir/blueprint/issues/4019
-          modifiers={{
-            preventOverflow: {enabled: false},
-            flip: {enabled: false},
-          }}
-          position="bottom"
-          content="Unknown step state. Run completed without step execution completion."
-        >
-          <StepStatusDot>?</StepStatusDot>
-        </Tooltip>
-      ) : (
-        <StepStatusDot
-          style={{
-            ...boxStyleFor(step?.state, {
-              metadata,
-              options: {mode: GanttChartMode.WATERFALL_TIMED},
-            }),
-          }}
-        />
-      )}
-      <div className={styles.stepLabel}>{name}</div>
-      {step?.start && (
-        <div className={styles.elapsed}>{formatElapsedTimeWithoutMsec(end - step.start)}</div>
-      )}
+      <div className={styles.stepItemHeader}>
+        {step?.state === IStepState.RUNNING ? (
+          <Spinner purpose="body-text" />
+        ) : step?.state === IStepState.UNKNOWN ? (
+          <Tooltip
+            // Modifiers are to prevent flickering: https://github.com/palantir/blueprint/issues/4019
+            modifiers={{
+              preventOverflow: {enabled: false},
+              flip: {enabled: false},
+            }}
+            position="bottom"
+            content="Unknown step state. Run completed without step execution completion."
+          >
+            <StepStatusDot>?</StepStatusDot>
+          </Tooltip>
+        ) : (
+          <StepStatusDot
+            style={{
+              ...boxStyleFor(step?.state, {
+                metadata,
+                options: {mode: GanttChartMode.WATERFALL_TIMED},
+              }),
+            }}
+          />
+        )}
+        <div className={styles.stepLabel}>{name}</div>
+        {step?.start && (
+          <div className={styles.elapsed}>{formatElapsedTimeWithoutMsec(end - step.start)}</div>
+        )}
+      </div>
+      {progressItems.length > 0 ? <StepProgressBars items={progressItems} /> : null}
+    </div>
+  );
+};
+
+const StepProgressBars = ({items}: {items: IStepProgress[]}) => {
+  const isSingleUnlabeled = items.length === 1 && !items[0]?.label;
+
+  return (
+    <div className={styles.progressContainer}>
+      {items.map((item, idx) => {
+        const pct = getProgressPercent(item);
+        const summary = formatProgressSummary(item);
+
+        if (isSingleUnlabeled) {
+          return (
+            <div key={item.label ?? idx} className={styles.progressRow}>
+              {pct !== null ? (
+                <div
+                  className={styles.progressTrack}
+                  role="progressbar"
+                  aria-valuenow={pct}
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                >
+                  <div className={styles.progressFill} style={{width: `${pct}%`}} />
+                </div>
+              ) : null}
+              <div className={styles.progressSummary}>{summary}</div>
+            </div>
+          );
+        }
+
+        const primaryMetric = pct !== null ? `${pct}%` : formatProgressCounts(item);
+        const detailParts: string[] = [];
+        if (pct !== null) {
+          detailParts.push(formatProgressCounts(item));
+        }
+        if (item.description) {
+          detailParts.push(item.description);
+        }
+        const detailText = detailParts.join(' · ');
+
+        return (
+          <div key={item.label ?? idx} className={styles.progressRow} title={summary}>
+            <div className={styles.progressLabelRow}>
+              <span className={styles.progressLabel}>{item.label ?? 'Progress'}</span>
+              <span className={styles.progressMeta}>{primaryMetric}</span>
+            </div>
+            {pct !== null ? (
+              <div
+                className={styles.progressTrack}
+                role="progressbar"
+                aria-label={item.label ?? 'Progress'}
+                aria-valuenow={pct}
+                aria-valuemin={0}
+                aria-valuemax={100}
+              >
+                <div className={styles.progressFill} style={{width: `${pct}%`}} />
+              </div>
+            ) : null}
+            {detailText ? <div className={styles.progressDetail}>{detailText}</div> : null}
+          </div>
+        );
+      })}
     </div>
   );
 };
