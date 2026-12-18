@@ -142,6 +142,13 @@ export type RunMetadataProviderMessageFragment_ExecutionStepOutputEvent = {
   stepKey: string | null;
 };
 
+export type RunMetadataProviderMessageFragment_ExecutionStepProgressEvent = {
+  __typename: 'ExecutionStepProgressEvent';
+  message: string;
+  timestamp: string;
+  stepKey: string | null;
+};
+
 export type RunMetadataProviderMessageFragment_ExecutionStepRestartEvent = {
   __typename: 'ExecutionStepRestartEvent';
   message: string;
@@ -593,6 +600,7 @@ export type RunMetadataProviderMessageFragment =
   | RunMetadataProviderMessageFragment_ExecutionStepFailureEvent
   | RunMetadataProviderMessageFragment_ExecutionStepInputEvent
   | RunMetadataProviderMessageFragment_ExecutionStepOutputEvent
+  | RunMetadataProviderMessageFragment_ExecutionStepProgressEvent
   | RunMetadataProviderMessageFragment_ExecutionStepRestartEvent
   | RunMetadataProviderMessageFragment_ExecutionStepResumedEvent
   | RunMetadataProviderMessageFragment_ExecutionStepSkippedEvent

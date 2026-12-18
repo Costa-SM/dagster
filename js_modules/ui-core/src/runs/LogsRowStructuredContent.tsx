@@ -91,6 +91,7 @@ export const LogsRowStructuredContent = ({node, metadata}: IStructuredContentPro
     case 'ExecutionStepRestartEvent':
     case 'ExecutionStepSuspendedEvent':
     case 'ExecutionStepResumedEvent':
+    case 'ExecutionStepProgressEvent':
     case 'ExternalRunResultFetchedEvent':
       return <DefaultContent message={node.message} eventType={eventType} />;
 

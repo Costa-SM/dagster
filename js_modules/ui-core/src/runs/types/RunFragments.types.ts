@@ -57,6 +57,7 @@ export type DagsterEventType =
   | 'STEP_FAILURE'
   | 'STEP_INPUT'
   | 'STEP_OUTPUT'
+  | 'STEP_PROGRESS'
   | 'STEP_RESTARTED'
   | 'STEP_RESUMED'
   | 'STEP_SKIPPED'
@@ -1191,6 +1192,15 @@ export type RunDagsterRunEventFragment_ExecutionStepOutputEvent = {
       | {__typename: 'UrlMetadataEntry'; url: string; label: string; description: string | null}
     >;
   };
+};
+
+export type RunDagsterRunEventFragment_ExecutionStepProgressEvent = {
+  __typename: 'ExecutionStepProgressEvent';
+  message: string;
+  timestamp: string;
+  level: Types.LogLevel;
+  stepKey: string | null;
+  eventType: Types.DagsterEventType | null;
 };
 
 export type RunDagsterRunEventFragment_ExecutionStepRestartEvent = {
@@ -3743,6 +3753,7 @@ export type RunDagsterRunEventFragment =
   | RunDagsterRunEventFragment_ExecutionStepFailureEvent
   | RunDagsterRunEventFragment_ExecutionStepInputEvent
   | RunDagsterRunEventFragment_ExecutionStepOutputEvent
+  | RunDagsterRunEventFragment_ExecutionStepProgressEvent
   | RunDagsterRunEventFragment_ExecutionStepRestartEvent
   | RunDagsterRunEventFragment_ExecutionStepResumedEvent
   | RunDagsterRunEventFragment_ExecutionStepSkippedEvent

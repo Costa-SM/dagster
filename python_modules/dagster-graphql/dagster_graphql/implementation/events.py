@@ -244,6 +244,7 @@ def from_dagster_event_record(event_record: EventLogEntry, pipeline_name: str) -
         GrapheneExecutionStepFailureEvent,
         GrapheneExecutionStepInputEvent,
         GrapheneExecutionStepOutputEvent,
+        GrapheneExecutionStepProgressEvent,
         GrapheneExecutionStepRestartEvent,
         GrapheneExecutionStepResumedEvent,
         GrapheneExecutionStepSkippedEvent,
@@ -307,6 +308,16 @@ def from_dagster_event_record(event_record: EventLogEntry, pipeline_name: str) -
         return GrapheneExecutionStepSuspendedEvent(event=event_record)
     elif dagster_event.event_type == DagsterEventType.STEP_RESUMED:
         return GrapheneExecutionStepResumedEvent(event=event_record)
+    elif dagster_event.event_type == DagsterEventType.STEP_PROGRESS:
+        data = dagster_event.step_progress_data
+        return GrapheneExecutionStepProgressEvent(
+            label=data.label,
+            completed=data.completed,
+            total=data.total,
+            unit=data.unit,
+            description=data.description,
+            **basic_params,
+        )
     elif dagster_event.event_type == DagsterEventType.STEP_SUCCESS:
         return GrapheneExecutionStepSuccessEvent(**basic_params)
     elif dagster_event.event_type == DagsterEventType.STEP_INPUT:

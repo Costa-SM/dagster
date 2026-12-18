@@ -38,6 +38,7 @@ export type AssetLiveRunLogsSubscription = {
           | {__typename: 'ExecutionStepFailureEvent'; stepKey: string | null}
           | {__typename: 'ExecutionStepInputEvent'}
           | {__typename: 'ExecutionStepOutputEvent'}
+          | {__typename: 'ExecutionStepProgressEvent'}
           | {__typename: 'ExecutionStepRestartEvent'}
           | {__typename: 'ExecutionStepResumedEvent'}
           | {__typename: 'ExecutionStepSkippedEvent'}

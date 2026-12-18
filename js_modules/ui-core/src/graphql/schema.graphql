@@ -43,6 +43,7 @@ enum DagsterEventType {
   RESOURCE_INIT_FAILURE
   STEP_UP_FOR_RETRY
   STEP_RESTARTED
+  STEP_PROGRESS
   STEP_SUSPENDED
   STEP_RESUMED
   EXTERNAL_RUN_LAUNCHED
@@ -136,6 +137,21 @@ type ExecutionStepOutputEvent implements MessageEvent & StepEvent & DisplayableE
   metadataEntries: [MetadataEntry!]!
   outputName: String!
   typeCheck: TypeCheck!
+}
+
+type ExecutionStepProgressEvent implements MessageEvent & StepEvent {
+  runId: String!
+  message: String!
+  timestamp: String!
+  level: LogLevel!
+  stepKey: String
+  solidHandleID: String
+  eventType: DagsterEventType
+  label: String
+  completed: Float!
+  total: Float
+  unit: String
+  description: String
 }
 
 type ExecutionStepSuspendedEvent implements MessageEvent & StepEvent & MarkerEvent {
@@ -481,6 +497,7 @@ type RunStepStats implements PipelineRunStepStats {
   expectationResults: [ExpectationResult!]!
   attempts: [RunMarker!]!
   markers: [RunMarker!]!
+  progress: [StepProgress!]!
 }
 
 type RunMarker {
@@ -536,6 +553,15 @@ type StepExpectationResultEvent implements MessageEvent & StepEvent {
   solidHandleID: String
   eventType: DagsterEventType
   expectationResult: ExpectationResult!
+}
+
+type StepProgress {
+  label: String
+  completed: Float!
+  total: Float
+  unit: String
+  description: String
+  timestamp: Float!
 }
 
 type StepWorkerStartedEvent implements MessageEvent & DisplayableEvent & StepEvent & MarkerEvent {
@@ -1546,6 +1572,7 @@ union DagsterRunEvent =
   | ExecutionStepRestartEvent
   | ExecutionStepSuspendedEvent
   | ExecutionStepResumedEvent
+  | ExecutionStepProgressEvent
   | HealthChangedEvent
   | LogMessageEvent
   | ResourceInitFailureEvent

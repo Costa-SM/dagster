@@ -1275,6 +1275,7 @@ type DagsterRunEvent =
   | ExecutionStepFailureEvent
   | ExecutionStepInputEvent
   | ExecutionStepOutputEvent
+  | ExecutionStepProgressEvent
   | ExecutionStepRestartEvent
   | ExecutionStepResumedEvent
   | ExecutionStepSkippedEvent
@@ -1806,6 +1807,23 @@ type ExecutionStepOutputEvent = DisplayableEvent &
     stepKey: Maybe<Scalars['String']['output']>;
     timestamp: Scalars['String']['output'];
     typeCheck: TypeCheck;
+  };
+
+type ExecutionStepProgressEvent = MessageEvent &
+  StepEvent & {
+    __typename: 'ExecutionStepProgressEvent';
+    completed: Scalars['Float']['output'];
+    description: Maybe<Scalars['String']['output']>;
+    eventType: Maybe<DagsterEventType>;
+    label: Maybe<Scalars['String']['output']>;
+    level: LogLevel;
+    message: Scalars['String']['output'];
+    runId: Scalars['String']['output'];
+    solidHandleID: Maybe<Scalars['String']['output']>;
+    stepKey: Maybe<Scalars['String']['output']>;
+    timestamp: Scalars['String']['output'];
+    total: Maybe<Scalars['Float']['output']>;
+    unit: Maybe<Scalars['String']['output']>;
   };
 
 type ExecutionStepRestartEvent = MessageEvent &
@@ -5414,6 +5432,7 @@ type RunStepStats = PipelineRunStepStats & {
   expectationResults: Array<ExpectationResult>;
   markers: Array<RunMarker>;
   materializations: Array<MaterializationEvent>;
+  progress: Array<StepProgress>;
   runId: Scalars['String']['output'];
   startTime: Maybe<Scalars['Float']['output']>;
   status: Maybe<StepEventStatus>;
@@ -5973,6 +5992,16 @@ export {StepKind};
 type StepOutputHandle = {
   outputName: Scalars['String']['input'];
   stepKey: Scalars['String']['input'];
+};
+
+type StepProgress = {
+  __typename: 'StepProgress';
+  completed: Scalars['Float']['output'];
+  description: Maybe<Scalars['String']['output']>;
+  label: Maybe<Scalars['String']['output']>;
+  timestamp: Scalars['Float']['output'];
+  total: Maybe<Scalars['Float']['output']>;
+  unit: Maybe<Scalars['String']['output']>;
 };
 
 type StepWorkerStartedEvent = DisplayableEvent &
@@ -9799,6 +9828,35 @@ export const buildExecutionStepOutputEvent = (
         : relationshipsToOmit.has('TypeCheck')
           ? ({} as TypeCheck)
           : buildTypeCheck({}, relationshipsToOmit),
+  };
+};
+
+export const buildExecutionStepProgressEvent = (
+  overrides?: Partial<ExecutionStepProgressEvent>,
+  _relationshipsToOmit: Set<string> = new Set(),
+): {__typename: 'ExecutionStepProgressEvent'} & ExecutionStepProgressEvent => {
+  const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+  relationshipsToOmit.add('ExecutionStepProgressEvent');
+  return {
+    __typename: 'ExecutionStepProgressEvent',
+    completed: overrides && overrides.hasOwnProperty('completed') ? overrides.completed! : 8,
+    description:
+      overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'eligendi',
+    eventType:
+      overrides && overrides.hasOwnProperty('eventType')
+        ? overrides.eventType!
+        : DagsterEventType.ALERT_FAILURE,
+    label: overrides && overrides.hasOwnProperty('label') ? overrides.label! : 'aetas',
+    level: overrides && overrides.hasOwnProperty('level') ? overrides.level! : LogLevel.CRITICAL,
+    message: overrides && overrides.hasOwnProperty('message') ? overrides.message! : 'ceno',
+    runId: overrides && overrides.hasOwnProperty('runId') ? overrides.runId! : 'cubitum',
+    solidHandleID:
+      overrides && overrides.hasOwnProperty('solidHandleID') ? overrides.solidHandleID! : 'absens',
+    stepKey: overrides && overrides.hasOwnProperty('stepKey') ? overrides.stepKey! : 'voluptates',
+    timestamp:
+      overrides && overrides.hasOwnProperty('timestamp') ? overrides.timestamp! : 'tenetur',
+    total: overrides && overrides.hasOwnProperty('total') ? overrides.total! : 4.5,
+    unit: overrides && overrides.hasOwnProperty('unit') ? overrides.unit! : 'cultura',
   };
 };
 
@@ -15815,6 +15873,7 @@ export const buildRunStepStats = (
     markers: overrides && overrides.hasOwnProperty('markers') ? overrides.markers! : [],
     materializations:
       overrides && overrides.hasOwnProperty('materializations') ? overrides.materializations! : [],
+    progress: overrides && overrides.hasOwnProperty('progress') ? overrides.progress! : [],
     runId: overrides && overrides.hasOwnProperty('runId') ? overrides.runId! : 'veritatis',
     startTime: overrides && overrides.hasOwnProperty('startTime') ? overrides.startTime! : 8,
     status:
@@ -16881,6 +16940,24 @@ export const buildStepOutputHandle = (
   return {
     outputName: overrides && overrides.hasOwnProperty('outputName') ? overrides.outputName! : 'eum',
     stepKey: overrides && overrides.hasOwnProperty('stepKey') ? overrides.stepKey! : 'curtus',
+  };
+};
+
+export const buildStepProgress = (
+  overrides?: Partial<StepProgress>,
+  _relationshipsToOmit: Set<string> = new Set(),
+): {__typename: 'StepProgress'} & StepProgress => {
+  const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+  relationshipsToOmit.add('StepProgress');
+  return {
+    __typename: 'StepProgress',
+    completed: overrides && overrides.hasOwnProperty('completed') ? overrides.completed! : 7.6,
+    description:
+      overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'aeneus',
+    label: overrides && overrides.hasOwnProperty('label') ? overrides.label! : 'error',
+    timestamp: overrides && overrides.hasOwnProperty('timestamp') ? overrides.timestamp! : 2.2,
+    total: overrides && overrides.hasOwnProperty('total') ? overrides.total! : 2.7,
+    unit: overrides && overrides.hasOwnProperty('unit') ? overrides.unit! : 'viscus',
   };
 };
 

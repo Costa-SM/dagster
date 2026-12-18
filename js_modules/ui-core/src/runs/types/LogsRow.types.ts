@@ -57,6 +57,7 @@ export type DagsterEventType =
   | 'STEP_FAILURE'
   | 'STEP_INPUT'
   | 'STEP_OUTPUT'
+  | 'STEP_PROGRESS'
   | 'STEP_RESTARTED'
   | 'STEP_RESUMED'
   | 'STEP_SKIPPED'
@@ -1125,6 +1126,15 @@ export type LogsRowStructuredFragment_ExecutionStepOutputEvent = {
       | {__typename: 'UrlMetadataEntry'; url: string; label: string; description: string | null}
     >;
   };
+};
+
+export type LogsRowStructuredFragment_ExecutionStepProgressEvent = {
+  __typename: 'ExecutionStepProgressEvent';
+  message: string;
+  eventType: Types.DagsterEventType | null;
+  timestamp: string;
+  level: Types.LogLevel;
+  stepKey: string | null;
 };
 
 export type LogsRowStructuredFragment_ExecutionStepRestartEvent = {
@@ -3676,6 +3686,7 @@ export type LogsRowStructuredFragment =
   | LogsRowStructuredFragment_ExecutionStepFailureEvent
   | LogsRowStructuredFragment_ExecutionStepInputEvent
   | LogsRowStructuredFragment_ExecutionStepOutputEvent
+  | LogsRowStructuredFragment_ExecutionStepProgressEvent
   | LogsRowStructuredFragment_ExecutionStepRestartEvent
   | LogsRowStructuredFragment_ExecutionStepResumedEvent
   | LogsRowStructuredFragment_ExecutionStepSkippedEvent
@@ -3788,6 +3799,14 @@ export type LogsRowUnstructuredFragment_ExecutionStepInputEvent = {
 
 export type LogsRowUnstructuredFragment_ExecutionStepOutputEvent = {
   __typename: 'ExecutionStepOutputEvent';
+  message: string;
+  timestamp: string;
+  level: Types.LogLevel;
+  stepKey: string | null;
+};
+
+export type LogsRowUnstructuredFragment_ExecutionStepProgressEvent = {
+  __typename: 'ExecutionStepProgressEvent';
   message: string;
   timestamp: string;
   level: Types.LogLevel;
@@ -4101,6 +4120,7 @@ export type LogsRowUnstructuredFragment =
   | LogsRowUnstructuredFragment_ExecutionStepFailureEvent
   | LogsRowUnstructuredFragment_ExecutionStepInputEvent
   | LogsRowUnstructuredFragment_ExecutionStepOutputEvent
+  | LogsRowUnstructuredFragment_ExecutionStepProgressEvent
   | LogsRowUnstructuredFragment_ExecutionStepRestartEvent
   | LogsRowUnstructuredFragment_ExecutionStepResumedEvent
   | LogsRowUnstructuredFragment_ExecutionStepSkippedEvent
