@@ -19,7 +19,10 @@ from dagster._core.definitions.repository_definition.repository_definition impor
 from dagster._core.definitions.step_launcher import StepLauncher
 from dagster._core.errors import DagsterInvariantViolationError
 from dagster._core.events import DagsterEvent
-from dagster._core.execution.context.op_execution_context import OpExecutionContext
+from dagster._core.execution.context.op_execution_context import (
+    DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS,
+    OpExecutionContext,
+)
 from dagster._core.execution.context.system import StepExecutionContext
 from dagster._core.instance import DagsterInstance
 from dagster._core.log_manager import DagsterLogManager
@@ -458,6 +461,26 @@ class AssetExecutionContext:
     @_copy_docs_from_op_execution_context
     def log_event(self, event: UserEvent) -> None:
         return self.op_execution_context.log_event(event)
+
+    @public
+    @_copy_docs_from_op_execution_context
+    def report_progress(
+        self,
+        completed: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+        min_interval_seconds: float = DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS,
+    ) -> bool:
+        return self.op_execution_context.report_progress(
+            completed=completed,
+            total=total,
+            label=label,
+            unit=unit,
+            description=description,
+            min_interval_seconds=min_interval_seconds,
+        )
 
     #### metadata related
 

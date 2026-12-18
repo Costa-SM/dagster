@@ -217,6 +217,7 @@ from dagster._core.definitions.events import (
     HookExecutionResult as HookExecutionResult,
     Output as Output,
     RetryRequested as RetryRequested,
+    StepProgress as StepProgress,
     TypeCheck as TypeCheck,
 )
 from dagster._core.definitions.executor_definition import (

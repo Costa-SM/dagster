@@ -34,6 +34,7 @@ STEP_STATS_EVENT_TYPES = {
     DagsterEventType.STEP_EXPECTATION_RESULT,
     DagsterEventType.STEP_UP_FOR_RETRY,
     DagsterEventType.STEP_RESTARTED,
+    DagsterEventType.STEP_PROGRESS,
     DagsterEventType.STEP_SUSPENDED,
     DagsterEventType.STEP_RESUMED,
     *MARKER_EVENTS,
@@ -146,6 +147,36 @@ class RunStepMarker(IHaveNew):
 
 @whitelist_for_serdes
 @record_custom
+class RunStepProgress(IHaveNew):
+    label: str | None
+    completed: float
+    total: float | None
+    unit: str | None
+    description: str | None
+    timestamp: float
+
+    def __new__(
+        cls,
+        completed: float,
+        timestamp: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+    ):
+        return super().__new__(
+            cls,
+            label=check.opt_str_param(label, "label"),
+            completed=float(check.numeric_param(completed, "completed")),
+            total=float(total) if total is not None else None,
+            unit=check.opt_str_param(unit, "unit"),
+            description=check.opt_str_param(description, "description"),
+            timestamp=float(check.numeric_param(timestamp, "timestamp")),
+        )
+
+
+@whitelist_for_serdes
+@record_custom
 class RunStepKeyStatsSnapshot(IHaveNew):
     run_id: str
     step_key: str
@@ -158,6 +189,7 @@ class RunStepKeyStatsSnapshot(IHaveNew):
     attempts_list: Sequence[RunStepMarker]
     markers: Sequence[RunStepMarker]
     partial_attempt_start: float | None
+    progress: Sequence[RunStepProgress]
 
     def __new__(
         cls,
@@ -172,6 +204,7 @@ class RunStepKeyStatsSnapshot(IHaveNew):
         attempts_list: Sequence[RunStepMarker] | None = None,
         markers: Sequence[RunStepMarker] | None = None,
         partial_attempt_start: float | None = None,
+        progress: Sequence[RunStepProgress] | None = None,
     ):
         return super().__new__(
             cls,
@@ -195,6 +228,7 @@ class RunStepKeyStatsSnapshot(IHaveNew):
             partial_attempt_start=check.opt_float_param(
                 partial_attempt_start, "partial_attempt_start"
             ),
+            progress=check.opt_sequence_param(progress, "progress", RunStepProgress),
         )
 
 
@@ -222,6 +256,7 @@ def build_run_step_stats_snapshot_from_events(
     by_step_key: dict[str, dict[str, Any]] = defaultdict(dict)
     attempts = defaultdict(list)
     markers: dict[str, dict[str, Any]] = defaultdict(dict)
+    progress: dict[str, dict[str | None, RunStepProgress]] = defaultdict(dict)
 
     if previous_snapshot:
         for step_stats in previous_snapshot.step_key_stats:
@@ -245,6 +280,9 @@ def build_run_step_stats_snapshot_from_events(
                     "start": marker.start_time,
                     "end": marker.end_time,
                 }
+
+            for step_progress in step_stats.progress:
+                progress[step_stats.step_key][step_progress.label] = step_progress
 
         # handle the partial markers
         if previous_snapshot.partial_markers:
@@ -300,6 +338,18 @@ def build_run_step_stats_snapshot_from_events(
             _open_attempt(step_key, event)
         if dagster_event.event_type == DagsterEventType.STEP_RESTARTED:
             _open_attempt(step_key, event)
+            progress[step_key].clear()
+        if dagster_event.event_type == DagsterEventType.STEP_PROGRESS:
+            progress_data = dagster_event.step_progress_data
+            _ = by_step_key[step_key]
+            progress[step_key][progress_data.label] = RunStepProgress(
+                label=progress_data.label,
+                completed=progress_data.completed,
+                total=progress_data.total,
+                unit=progress_data.unit,
+                description=progress_data.description,
+                timestamp=event.timestamp,
+            )
         # A suspension ends the step's box on the timeline and a resume starts another, without
         # counting as a retry. The wait between them is recorded as a "suspended" marker.
         # TODO: only the latest wait's marker is kept. A step that suspends again after a resume
@@ -371,6 +421,7 @@ def build_run_step_stats_snapshot_from_events(
                     for marker in markers[step_key].values()
                 ],
                 attempts_list=attempts[step_key],
+                progress=list(progress[step_key].values()),
             )
         )
 

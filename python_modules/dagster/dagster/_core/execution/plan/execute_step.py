@@ -32,7 +32,7 @@ from dagster._core.definitions.data_version import (
     get_input_event_pointer_tag,
 )
 from dagster._core.definitions.decorators.op_decorator import DecoratedOpFunction
-from dagster._core.definitions.events import DynamicOutput
+from dagster._core.definitions.events import DynamicOutput, StepProgress
 from dagster._core.definitions.metadata import MetadataValue, normalize_metadata
 from dagster._core.definitions.partitions.utils import (
     MultiPartitionKey,
@@ -531,6 +531,8 @@ def core_dagster_event_sequence_for_step(
                 yield DagsterEvent.asset_check_evaluation(step_context, user_event)
             elif isinstance(user_event, ExpectationResult):
                 yield DagsterEvent.step_expectation_result(step_context, user_event)
+            elif isinstance(user_event, StepProgress):
+                yield DagsterEvent.step_progress(step_context, user_event)
             else:
                 check.failed(f"Unexpected event {user_event}, should have been caught earlier")
 

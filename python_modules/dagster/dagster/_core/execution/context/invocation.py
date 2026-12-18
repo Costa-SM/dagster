@@ -13,6 +13,7 @@ from dagster._core.definitions.events import (
     AssetMaterialization,
     AssetObservation,
     ExpectationResult,
+    StepProgress,
     UserEvent,
 )
 from dagster._core.definitions.hook_definition import HookDefinition
@@ -41,6 +42,10 @@ from dagster._core.errors import (
 from dagster._core.execution.build_resources import build_resources, wrap_resources_for_execution
 from dagster._core.execution.context.asset_check_execution_context import AssetCheckExecutionContext
 from dagster._core.execution.context.compute import AssetExecutionContext, OpExecutionContext
+from dagster._core.execution.context.op_execution_context import (
+    DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS,
+    should_emit_step_progress,
+)
 from dagster._core.execution.context.system import StepExecutionContext, TypeCheckContext
 from dagster._core.instance import DagsterInstance
 from dagster._core.log_manager import DagsterLogManager
@@ -168,6 +173,7 @@ class DirectExecutionProperties:
         self.output_metadata: dict[str, dict[str, Any | Mapping[str, Any]]] = {}
         self.requires_typed_event_stream: bool = False
         self.typed_event_stream_error_message: str | None = None
+        self.progress_throttle_state: dict[str | None, tuple[float, bool]] = {}
 
 
 class DirectOpExecutionContext(OpExecutionContext, BaseDirectExecutionContext):
@@ -635,9 +641,36 @@ class DirectOpExecutionContext(OpExecutionContext, BaseDirectExecutionContext):
         check.inst_param(
             event,
             "event",
-            (AssetMaterialization, AssetObservation, ExpectationResult),
+            (AssetMaterialization, AssetObservation, ExpectationResult, StepProgress),
         )
         self._execution_properties.user_events.append(event)
+
+    def report_progress(
+        self,
+        completed: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+        min_interval_seconds: float = DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS,
+    ) -> bool:
+        self._check_bound_to_invocation(fn_name="report_progress", fn_type="method")
+        progress = StepProgress(
+            completed=completed,
+            total=total,
+            label=label,
+            unit=unit,
+            description=description,
+        )
+        if not should_emit_step_progress(
+            self._execution_properties.progress_throttle_state,
+            progress,
+            min_interval_seconds=min_interval_seconds,
+        ):
+            return False
+
+        self.log_event(progress)
+        return True
 
     def observe_output(self, output_name: str, mapping_key: str | None = None) -> None:
         self._check_bound_to_invocation(fn_name="observe_output", fn_type="method")
@@ -923,6 +956,9 @@ class DirectAssetExecutionContext(AssetExecutionContext, BaseDirectExecutionCont
 
     def observe_output(self, output_name: str, mapping_key: str | None = None) -> None:
         self.op_execution_context.observe_output(output_name=output_name, mapping_key=mapping_key)
+
+    def get_events(self) -> Sequence[UserEvent]:
+        return self.op_execution_context.get_events()
 
 
 def _validate_resource_requirements(
