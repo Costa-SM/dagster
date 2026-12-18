@@ -13,6 +13,7 @@ from dagster._core.definitions import (
     Node,
     NodeHandle,
     Output,
+    StepProgress,
 )
 from dagster._core.definitions.asset_checks.asset_check_spec import AssetCheckKey
 from dagster._core.definitions.assets.job.asset_layer import AssetLayer
@@ -35,6 +36,7 @@ OpOutputUnion: TypeAlias = (
     | AssetMaterialization
     | ExpectationResult
     | AssetObservation
+    | StepProgress
     | DagsterEvent
     | AssetCheckEvaluation
     | AssetCheckResult
@@ -99,6 +101,7 @@ def _validate_event(event: Any, step_context: StepExecutionContext) -> OpOutputU
             AssetMaterialization,
             ExpectationResult,
             AssetObservation,
+            StepProgress,
             DagsterEvent,
             AssetCheckResult,
             AssetCheckEvaluation,

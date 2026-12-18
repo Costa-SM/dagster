@@ -1,3 +1,5 @@
+import math
+import time
 from abc import ABC, abstractmethod
 from collections.abc import Iterator, Mapping, Sequence
 from typing import TYPE_CHECKING, AbstractSet, Any, cast  # noqa: UP035
@@ -18,6 +20,7 @@ from dagster._core.definitions.events import (
     AssetMaterialization,
     AssetObservation,
     ExpectationResult,
+    StepProgress,
     UserEvent,
 )
 from dagster._core.definitions.job_definition import JobDefinition
@@ -40,6 +43,49 @@ from dagster._utils.forked_pdb import ForkedPdb
 
 if TYPE_CHECKING:
     from dagster._core.definitions.partitions.utils.multi import MultiPartitionKey
+
+
+DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS = 2.0
+
+
+def should_emit_step_progress(
+    throttle_state: dict[str | None, tuple[float, bool]],
+    progress: StepProgress,
+    min_interval_seconds: float,
+    now: float | None = None,
+) -> bool:
+    if isinstance(min_interval_seconds, bool) or not isinstance(min_interval_seconds, (int, float)):
+        raise check.ParameterCheckError(
+            'Param "min_interval_seconds" is not a float or int.'
+            f" Got {min_interval_seconds!r} which is type {type(min_interval_seconds)}."
+        )
+    min_interval = float(min_interval_seconds)
+    check.param_invariant(
+        math.isfinite(min_interval) and min_interval >= 0,
+        "min_interval_seconds",
+        f"Expected finite non-negative min_interval_seconds, got {min_interval_seconds!r}.",
+    )
+
+    current_time = time.monotonic() if now is None else now
+    is_complete = progress.total is not None and progress.completed >= progress.total
+    prev = throttle_state.get(progress.label)
+    if prev is None:
+        throttle_state[progress.label] = (current_time, is_complete)
+        return True
+
+    last_emit_time, was_complete = prev
+    if (
+        (is_complete and not was_complete)
+        or min_interval <= 0
+        or (current_time - last_emit_time >= min_interval)
+    ):
+        throttle_state[progress.label] = (current_time, is_complete)
+        return True
+
+    if not is_complete and was_complete:
+        throttle_state[progress.label] = (last_emit_time, False)
+
+    return False
 
 
 class AbstractComputeExecutionContext(ABC):
@@ -124,6 +170,7 @@ class OpExecutionContext(AbstractComputeExecutionContext):
         self._pdb: ForkedPdb | None = None
         self._events: list[DagsterEvent] = []
         self._output_metadata: dict[str, Any] = {}
+        self._progress_throttle_state: dict[str | None, tuple[float, bool]] = {}
 
     @property
     def op_execution_context(self) -> "OpExecutionContext":
@@ -499,8 +546,60 @@ class OpExecutionContext(AbstractComputeExecutionContext):
             self._events.append(
                 DagsterEvent.step_expectation_result(self._step_execution_context, event)
             )
+        elif isinstance(event, StepProgress):
+            self._events.append(DagsterEvent.step_progress(self._step_execution_context, event))
         else:
             check.failed(f"Unexpected event {event}")
+
+    @public
+    def report_progress(
+        self,
+        completed: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+        min_interval_seconds: float = DEFAULT_PROGRESS_MIN_INTERVAL_SECONDS,
+    ) -> bool:
+        """Report live in-step progress to be displayed in the Dagster UI.
+
+        Progress updates are throttled per ``label`` to at most one emitted event every
+        ``min_interval_seconds`` seconds so tight loops (such as wrapping ``tqdm``) do not
+        flood the event log. The first update for each label and the first completion update
+        (``completed >= total``) are always emitted immediately.
+
+        Args:
+            completed (float): Progress completed so far (must be ``>= 0``).
+            total (Optional[float]): Total work to complete (must be ``> 0`` when specified).
+                Leave ``None`` for indeterminate progress.
+            label (Optional[str]): Optional key allowing a single step to display multiple
+                independent progress bars (e.g., ``"train"`` and ``"validation"``). Repeated
+                updates with the same label overwrite that bar in place.
+            unit (Optional[str]): Optional unit name (e.g., ``"blocks"``, ``"rows"``,
+                ``"epochs"``).
+            description (Optional[str]): Optional short status text (e.g., ``"1.5 blocks/s"``).
+            min_interval_seconds (float): Minimum seconds between emitted progress events for
+                the same label. Defaults to ``2.0``. Set to ``0`` to disable throttling.
+
+        Returns:
+            bool: ``True`` if a ``STEP_PROGRESS`` event was emitted, ``False`` if throttled.
+        """
+        progress = StepProgress(
+            completed=completed,
+            total=total,
+            label=label,
+            unit=unit,
+            description=description,
+        )
+        if not should_emit_step_progress(
+            self._progress_throttle_state,
+            progress,
+            min_interval_seconds=min_interval_seconds,
+        ):
+            return False
+
+        self.log_event(progress)
+        return True
 
     @public
     def add_output_metadata(

@@ -36,6 +36,7 @@ from dagster._core.definitions.events import (
     AssetMaterializationFailureReason,
     AssetMaterializationFailureType,
     ObjectStoreOperationType,
+    StepProgress,
 )
 from dagster._core.definitions.launch_handle import ExternalRunLaunchHandle
 from dagster._core.definitions.metadata import (
@@ -87,6 +88,7 @@ EventSpecificData = Union[
     StepSuspendedData,
     "StepMaterializationData",
     "StepExpectationResultData",
+    "StepProgressData",
     StepInputData,
     "EngineEventData",
     "HookErroredData",
@@ -137,6 +139,7 @@ class DagsterEventType(str, Enum):
 
     STEP_UP_FOR_RETRY = "STEP_UP_FOR_RETRY"  # "failed" but want to retry
     STEP_RESTARTED = "STEP_RESTARTED"
+    STEP_PROGRESS = "STEP_PROGRESS"
     # the attempt ended with the step suspended: its work continues outside this worker and a
     # later worker resumes the step
     STEP_SUSPENDED = "STEP_SUSPENDED"
@@ -235,6 +238,7 @@ STEP_EVENTS = {
     DagsterEventType.LOADED_INPUT,
     DagsterEventType.STEP_RESTARTED,
     DagsterEventType.STEP_UP_FOR_RETRY,
+    DagsterEventType.STEP_PROGRESS,
     DagsterEventType.STEP_SUSPENDED,
     DagsterEventType.STEP_RESUMED,
     DagsterEventType.EXTERNAL_RUN_LAUNCHED,
@@ -377,6 +381,8 @@ def _validate_event_specific_data(
         check.inst_param(event_specific_data, "event_specific_data", StepMaterializationData)
     elif event_type == DagsterEventType.STEP_EXPECTATION_RESULT:
         check.inst_param(event_specific_data, "event_specific_data", StepExpectationResultData)
+    elif event_type == DagsterEventType.STEP_PROGRESS:
+        check.inst_param(event_specific_data, "event_specific_data", StepProgressData)
     elif event_type == DagsterEventType.STEP_INPUT:
         check.inst_param(event_specific_data, "event_specific_data", StepInputData)
     elif event_type in (
@@ -734,6 +740,12 @@ class DagsterEvent(
         """bool: If this event is of type STEP_RESTARTED."""
         return self.event_type == DagsterEventType.STEP_RESTARTED
 
+    @public
+    @property
+    def is_step_progress(self) -> bool:
+        """bool: If this event is of type STEP_PROGRESS."""
+        return self.event_type == DagsterEventType.STEP_PROGRESS
+
     @property
     def is_job_success(self) -> bool:
         return self.event_type == DagsterEventType.RUN_SUCCESS
@@ -897,6 +909,11 @@ class DagsterEvent(
     def step_suspended_data(self) -> "StepSuspendedData":
         _assert_type("step_suspended_data", DagsterEventType.STEP_SUSPENDED, self.event_type)
         return cast("StepSuspendedData", self.event_specific_data)
+
+    @property
+    def step_progress_data(self) -> "StepProgressData":
+        _assert_type("step_progress_data", DagsterEventType.STEP_PROGRESS, self.event_type)
+        return cast("StepProgressData", self.event_specific_data)
 
     @property
     def external_run_launched_data(self) -> "ExternalRunLaunchedData":
@@ -1311,6 +1328,44 @@ class DagsterEvent(
             step_context=step_context,
             event_specific_data=StepExpectationResultData(expectation_result),
             message=_msg(),
+        )
+
+    @staticmethod
+    def step_progress(
+        step_context: IStepContext,
+        step_progress: StepProgress,
+    ) -> "DagsterEvent":
+        check.inst_param(step_progress, "step_progress", StepProgress)
+
+        def _fmt_num(val: float) -> str:
+            fval = float(val)
+            return str(int(fval)) if fval.is_integer() else f"{fval:g}"
+
+        unit_suffix = f" {step_progress.unit}" if step_progress.unit else ""
+        if step_progress.total is not None:
+            pct = max(0, min(100, round((step_progress.completed / step_progress.total) * 100)))
+            progress_str = (
+                f"{pct}% ({_fmt_num(step_progress.completed)}/{_fmt_num(step_progress.total)}"
+                f"{unit_suffix})"
+            )
+        else:
+            progress_str = f"{_fmt_num(step_progress.completed)}{unit_suffix}"
+
+        prefix = f"{step_progress.label}: " if step_progress.label else "Progress: "
+        desc_suffix = f" - {step_progress.description}" if step_progress.description else ""
+        message = f"{prefix}{progress_str}{desc_suffix}"
+
+        return DagsterEvent.from_step(
+            event_type=DagsterEventType.STEP_PROGRESS,
+            step_context=step_context,
+            event_specific_data=StepProgressData(
+                completed=step_progress.completed,
+                total=step_progress.total,
+                label=step_progress.label,
+                unit=step_progress.unit,
+                description=step_progress.description,
+            ),
+            message=message,
         )
 
     @staticmethod
@@ -1853,6 +1908,40 @@ def get_step_output_event(
         ):
             return event
     return None
+
+
+@whitelist_for_serdes
+@record_custom
+class StepProgressData(IHaveNew):
+    completed: float
+    total: float | None
+    label: str | None
+    unit: str | None
+    description: str | None
+
+    def __new__(
+        cls,
+        completed: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+    ):
+        validated = StepProgress(
+            completed=completed,
+            total=total,
+            label=label,
+            unit=unit,
+            description=description,
+        )
+        return super().__new__(
+            cls,
+            completed=validated.completed,
+            total=validated.total,
+            label=validated.label,
+            unit=validated.unit,
+            description=validated.description,
+        )
 
 
 @whitelist_for_serdes

@@ -1,3 +1,4 @@
+import math
 from abc import ABC, abstractmethod
 from collections.abc import Mapping, Sequence
 from enum import Enum
@@ -866,7 +867,79 @@ class HookExecutionResult(
         )
 
 
-UserEvent: TypeAlias = AssetMaterialization | AssetObservation | ExpectationResult
+def _validate_progress_number(value: float, param_name: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise check.ParameterCheckError(
+            f'Param "{param_name}" is not a float or int. Got {value!r} which is type {type(value)}.'
+        )
+    numeric_value = float(value)
+    check.param_invariant(
+        math.isfinite(numeric_value),
+        param_name,
+        f"Expected finite number for {param_name}, got {value!r}.",
+    )
+    return numeric_value
+
+
+@whitelist_for_serdes
+@record_custom
+@public
+class StepProgress(IHaveNew):
+    """Event that reports in-step execution progress for an op or asset.
+
+    Args:
+        completed (float): Progress completed so far (must be ``>= 0``).
+        total (Optional[float]): Total work to complete (must be ``> 0`` when specified).
+            Leave ``None`` for indeterminate progress.
+        label (Optional[str]): Optional identifier allowing a single step to report multiple
+            independent progress bars (e.g., ``"train"`` and ``"validation"``). Repeated updates
+            with the same label update that bar in place. Empty strings are normalized to ``None``.
+        unit (Optional[str]): Optional unit name for display (e.g., ``"rows"``, ``"blocks"``,
+            ``"epochs"``).
+        description (Optional[str]): Optional short status text (e.g., ``"1.5 blocks/s"``).
+    """
+
+    completed: PublicAttr[float]
+    total: PublicAttr[float | None]
+    label: PublicAttr[str | None]
+    unit: PublicAttr[str | None]
+    description: PublicAttr[str | None]
+
+    def __new__(
+        cls,
+        completed: float,
+        total: float | None = None,
+        label: str | None = None,
+        unit: str | None = None,
+        description: str | None = None,
+    ):
+        completed_float = _validate_progress_number(completed, "completed")
+        check.param_invariant(
+            completed_float >= 0,
+            "completed",
+            f"Expected completed >= 0, got {completed!r}.",
+        )
+        total_float: float | None = None
+        if total is not None:
+            total_float = _validate_progress_number(total, "total")
+            check.param_invariant(
+                total_float > 0,
+                "total",
+                f"Expected total > 0, got {total!r}.",
+            )
+        checked_label = check.opt_str_param(label, "label")
+        normalized_label = checked_label if checked_label else None
+        return super().__new__(
+            cls,
+            completed=completed_float,
+            total=total_float,
+            label=normalized_label,
+            unit=check.opt_str_param(unit, "unit"),
+            description=check.opt_str_param(description, "description"),
+        )
+
+
+UserEvent: TypeAlias = AssetMaterialization | AssetObservation | ExpectationResult | StepProgress
 
 
 def validate_asset_event_tags(tags: Mapping[str, str] | None) -> Mapping[str, str] | None:
