@@ -228,6 +228,30 @@ class GrapheneExecutionStepSkippedEvent(graphene.ObjectType):
         name = "ExecutionStepSkippedEvent"
 
 
+class GrapheneStepProgress(graphene.ObjectType):
+    label = graphene.Field(graphene.String)
+    completed = graphene.NonNull(graphene.Float)
+    total = graphene.Field(graphene.Float)
+    unit = graphene.Field(graphene.String)
+    description = graphene.Field(graphene.String)
+    timestamp = graphene.NonNull(graphene.Float)
+
+    class Meta:
+        name = "StepProgress"
+
+
+class GrapheneExecutionStepProgressEvent(graphene.ObjectType):
+    label = graphene.Field(graphene.String)
+    completed = graphene.NonNull(graphene.Float)
+    total = graphene.Field(graphene.Float)
+    unit = graphene.Field(graphene.String)
+    description = graphene.Field(graphene.String)
+
+    class Meta:
+        interfaces = (GrapheneMessageEvent, GrapheneStepEvent)
+        name = "ExecutionStepProgressEvent"
+
+
 class GrapheneObjectStoreOperationType(graphene.Enum):
     SET_OBJECT = "SET_OBJECT"
     GET_OBJECT = "GET_OBJECT"
@@ -772,6 +796,7 @@ class GrapheneDagsterRunEvent(graphene.Union):
             GrapheneExecutionStepRestartEvent,
             GrapheneExecutionStepSuspendedEvent,
             GrapheneExecutionStepResumedEvent,
+            GrapheneExecutionStepProgressEvent,
             GrapheneHealthChangedEvent,
             GrapheneLogMessageEvent,
             GrapheneResourceInitFailureEvent,
@@ -851,6 +876,7 @@ class GrapheneRunStepStats(graphene.ObjectType):
     expectationResults = non_null_list(GrapheneExpectationResult)
     attempts = non_null_list(GrapheneRunMarker)
     markers = non_null_list(GrapheneRunMarker)
+    progress = non_null_list(GrapheneStepProgress)
 
     class Meta:
         interfaces = (GraphenePipelineRunStepStats,)
@@ -881,5 +907,16 @@ class GrapheneRunStepStats(graphene.ObjectType):
                     startTime=marker.start_time, endTime=marker.end_time, key=marker.key
                 )
                 for marker in stats.markers
+            ],
+            progress=[
+                GrapheneStepProgress(
+                    label=step_progress.label,
+                    completed=step_progress.completed,
+                    total=step_progress.total,
+                    unit=step_progress.unit,
+                    description=step_progress.description,
+                    timestamp=step_progress.timestamp,
+                )
+                for step_progress in stats.progress
             ],
         )

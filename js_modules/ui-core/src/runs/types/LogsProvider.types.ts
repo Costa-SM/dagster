@@ -59,6 +59,7 @@ export type DagsterEventType =
   | 'STEP_FAILURE'
   | 'STEP_INPUT'
   | 'STEP_OUTPUT'
+  | 'STEP_PROGRESS'
   | 'STEP_RESTARTED'
   | 'STEP_RESUMED'
   | 'STEP_SKIPPED'
@@ -1300,6 +1301,15 @@ export type PipelineRunLogsSubscription = {
                     }
                 >;
               };
+            }
+          | {
+              __typename: 'ExecutionStepProgressEvent';
+              runId: string;
+              message: string;
+              timestamp: string;
+              level: Types.LogLevel;
+              stepKey: string | null;
+              eventType: Types.DagsterEventType | null;
             }
           | {
               __typename: 'ExecutionStepRestartEvent';
@@ -5370,6 +5380,15 @@ export type RunLogsSubscriptionSuccessFragment = {
         };
       }
     | {
+        __typename: 'ExecutionStepProgressEvent';
+        runId: string;
+        message: string;
+        timestamp: string;
+        level: Types.LogLevel;
+        stepKey: string | null;
+        eventType: Types.DagsterEventType | null;
+      }
+    | {
         __typename: 'ExecutionStepRestartEvent';
         runId: string;
         message: string;
@@ -9410,6 +9429,15 @@ export type RunLogsQuery = {
                     }
                 >;
               };
+            }
+          | {
+              __typename: 'ExecutionStepProgressEvent';
+              runId: string;
+              message: string;
+              timestamp: string;
+              level: Types.LogLevel;
+              stepKey: string | null;
+              eventType: Types.DagsterEventType | null;
             }
           | {
               __typename: 'ExecutionStepRestartEvent';
